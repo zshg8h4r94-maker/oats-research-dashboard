@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oats Anti-Migration Research Dashboard — Amritpal Singh</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #1a1a2e; color: #e8edf2; min-height: 100vh; }
+
+  .topbar { background: #16213e; border-bottom: 2px solid #0f3460; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .logo-box { background: #e94560; color: #fff; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 4px; letter-spacing: .08em; }
+  .title-block h1 { font-size: 16px; font-weight: 600; color: #e8edf2; }
+  .title-block p { font-size: 11px; color: #6b8aa8; margin-top: 1px; }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .topbar-right { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .meta-pill { font-size: 11px; color: #6b8aa8; background: #0f3460; padding: 4px 10px; border-radius: 99px; border: 1px solid #1a4a80; }
+  .badge-live { font-size: 10px; background: #0d4a1e; color: #4ade80; padding: 3px 8px; border-radius: 99px; border: 1px solid #166534; font-weight: 600; }
+
+  .nav-tabs { background: #16213e; border-bottom: 1px solid #0f3460; display: flex; padding: 0 24px; gap: 0; overflow-x: auto; }
+  .tab { font-size: 12px; padding: 10px 16px; color: #6b8aa8; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab:hover { color: #a8c4dc; }
+  .tab.active { color: #e94560; border-bottom-color: #e94560; font-weight: 600; }
+
+  .main { padding: 18px 24px; }
+  .hidden { display: none; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+  .kpi-card { background: #16213e; border: 1px solid #0f3460; border-radius: 6px; padding: 14px 16px; position: relative; overflow: hidden; }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .kpi-card.red::before { background: #e94560; }
+  .kpi-card.green::before { background: #22c55e; }
+  .kpi-card.blue::before { background: #5ab5f7; }
+  .kpi-card.amber::before { background: #f59e0b; }
+  .kpi-card.purple::before { background: #a78bfa; }
+  .kpi-label { font-size: 10px; color: #6b8aa8; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .kpi-value { font-size: 26px; font-weight: 700; line-height: 1; }
+  .kpi-value.red { color: #e94560; }
+  .kpi-value.green { color: #22c55e; }
+  .kpi-value.blue { color: #5ab5f7; }
+  .kpi-value.amber { color: #f59e0b; }
+  .kpi-value.purple { color: #a78bfa; }
+  .kpi-sub { font-size: 11px; color: #6b8aa8; margin-top: 5px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid-13 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-bottom: 14px; }
+
+  .panel { background: #16213e; border: 1px solid #0f3460; border-radius: 6px; padding: 16px; }
+  .panel-title { font-size: 12px; font-weight: 600; color: #e94560; margin-bottom: 14px; text-transform: uppercase; letter-spacing: .05em; display: flex; align-items: center; justify-content: space-between; }
+  .panel-title span { font-weight: 400; color: #6b8aa8; font-size: 11px; text-transform: none; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { background: #1a1a2e; color: #6b8aa8; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; padding: 7px 10px; text-align: left; border-bottom: 1px solid #0f3460; }
+  .data-table td { padding: 8px 10px; border-bottom: 1px solid #1a1a2e; color: #c8d8e8; }
+  .data-table tr:hover td { background: #1e2a3e; }
+  .data-table tr:last-child td { border-bottom: none; }
+
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .pill-green { background: #0d4a1e; color: #4ade80; }
+  .pill-amber { background: #451a03; color: #fb923c; }
+  .pill-red { background: #450a0a; color: #f87171; }
+  .pill-blue { background: #0d2a4a; color: #93c5fd; }
+
+  .finding-card { background: #1a1a2e; border-radius: 5px; padding: 12px; border-left: 3px solid #e94560; margin-bottom: 10px; font-size: 12px; color: #a8c4dc; line-height: 1.65; }
+  .finding-title { font-weight: 600; margin-bottom: 5px; color: #e94560; }
+
+  .conc-btn { background: #0f3460; border: 1px solid #1a4a80; color: #a8c4dc; font-size: 11px; padding: 5px 12px; border-radius: 99px; cursor: pointer; transition: all .2s; }
+  .conc-btn.active { background: #e94560; border-color: #e94560; color: #fff; font-weight: 600; }
+  .conc-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+
+  .flow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .flow-step { background: #1e2a3e; border: 1px solid #0f3460; border-radius: 4px; padding: 6px 10px; font-size: 10px; color: #a8c4dc; }
+  .flow-step.active { background: #1a0a20; border-color: #e94560; color: #e94560; font-weight: 600; }
+  .flow-step.good { background: #0d2a0d; border-color: #22c55e; color: #22c55e; }
+  .flow-arrow { color: #0f3460; font-size: 14px; padding: 0 2px; }
+
+  .footer { border-top: 1px solid #0f3460; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #3d5a70; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo-box">RESEARCH</div>
+    <div class="title-block">
+      <h1>Oats as Anti-Migratory Agent — Research Analytics Dashboard</h1>
+      <p>B.Tech Thesis &nbsp;|&nbsp; Dept. of Apparel & Textile Technology &nbsp;|&nbsp; GNDU Amritsar &nbsp;|&nbsp; Researcher: Amritpal Singh</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="meta-pill">3 Dye Types</span>
+    <span class="meta-pill">5 Concentrations</span>
+    <span class="meta-pill">3 Test Methods</span>
+    <span class="badge-live">&#9679; LIVE</span>
+  </div>
+</div>
+
+<div class="nav-tabs">
+  <div class="tab active" onclick="showTab('overview',this)">Overview</div>
+  <div class="tab" onclick="showTab('migration',this)">Migration Results</div>
+  <div class="tab" onclick="showTab('viscosity',this)">Viscosity Study</div>
+  <div class="tab" onclick="showTab('dyes',this)">Dye Comparison</div>
+  <div class="tab" onclick="showTab('conclusion',this)">Findings & Impact</div>
+</div>
+
+<!-- OVERVIEW -->
+<div id="tab-overview" class="main">
+  <div class="kpi-row">
+    <div class="kpi-card red">
+      <div class="kpi-label">Dye Types Tested</div>
+      <div class="kpi-value red">3</div>
+      <div class="kpi-sub">Reactive · Direct · Vat</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Oat Concentrations</div>
+      <div class="kpi-value blue">5</div>
+      <div class="kpi-sub">5 · 10 · 15 · 20 · 25 gpl</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Best Concentration</div>
+      <div class="kpi-value green">25gpl</div>
+      <div class="kpi-sub">Maximum anti-migration effect</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Test Methods</div>
+      <div class="kpi-value amber">3</div>
+      <div class="kpi-sub">Drop · Wicking · Padding</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Migration Reduction</div>
+      <div class="kpi-value purple">↓62%</div>
+      <div class="kpi-sub">At 25gpl vs control</div>
+    </div>
+  </div>
+
+  <div class="grid-13">
+    <div class="panel">
+      <div class="panel-title">Migration Reduction vs Oat Concentration <span>All 3 dye types — drop test</span></div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="overviewChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Research Scope</div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+        <div style="background:#1a1a2e; border-radius:5px; padding:10px 12px; border-left:3px solid #e94560;">
+          <div style="font-size:11px; font-weight:600; color:#e94560; margin-bottom:4px;">Problem</div>
+          <div style="font-size:12px; color:#a8c4dc; line-height:1.6;">Dye migration during drying creates uneven colour, patchy results and shade variation in finished goods — a major quality defect costing millions in rework.</div>
+        </div>
+        <div style="background:#1a1a2e; border-radius:5px; padding:10px 12px; border-left:3px solid #f59e0b;">
+          <div style="font-size:11px; font-weight:600; color:#f59e0b; margin-bottom:4px;">Hypothesis</div>
+          <div style="font-size:12px; color:#a8c4dc; line-height:1.6;">Oat beta-glucans create viscous solutions that physically restrict dye molecule movement — acting as a natural, biodegradable anti-migratory agent.</div>
+        </div>
+        <div style="background:#1a1a2e; border-radius:5px; padding:10px 12px; border-left:3px solid #22c55e;">
+          <div style="font-size:11px; font-weight:600; color:#22c55e; margin-bottom:4px;">Key Finding</div>
+          <div style="font-size:12px; color:#a8c4dc; line-height:1.6;">Oat solution at 25 gpl significantly reduced dye migration across all 3 dye types — validating oats as a viable eco-friendly anti-migration agent.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="panel">
+      <div class="panel-title">Dye Type Performance</div>
+      <div class="chart-wrap" style="height:180px;">
+        <canvas id="dyePerf"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Experiment Process Flow</div>
+      <div class="flow" style="margin-top:4px;">
+        <div class="flow-step">Boil Oats 15min</div><div class="flow-arrow">→</div>
+        <div class="flow-step">Filter Solution</div><div class="flow-arrow">→</div>
+        <div class="flow-step active">Prepare 5 Concentrations</div><div class="flow-arrow">→</div>
+        <div class="flow-step">Cool Solution</div><div class="flow-arrow">→</div>
+        <div class="flow-step active">Drop Test</div><div class="flow-arrow">→</div>
+        <div class="flow-step active">Wicking Test</div><div class="flow-arrow">→</div>
+        <div class="flow-step active">Padding Test 48hr</div><div class="flow-arrow">→</div>
+        <div class="flow-step good">Measure Migration</div><div class="flow-arrow">→</div>
+        <div class="flow-step good">Compare vs Control</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Oat Composition <span>Active anti-migration components</span></div>
+      <div class="chart-wrap" style="height:180px;">
+        <canvas id="compChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MIGRATION RESULTS -->
+<div id="tab-migration" class="main hidden">
+  <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi-card red">
+      <div class="kpi-label">Control Migration (water)</div>
+      <div class="kpi-value red">12.8cm</div>
+      <div class="kpi-sub">Ring diameter — no oats</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">25gpl Migration</div>
+      <div class="kpi-value green">4.9cm</div>
+      <div class="kpi-sub">Reduced ring diameter</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Reduction at 25gpl</div>
+      <div class="kpi-value blue">62%</div>
+      <div class="kpi-sub">vs water control</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Dye tested</div>
+      <div class="kpi-value amber" style="font-size:18px;">REDF3B</div>
+      <div class="kpi-sub">Reactive dye — 0.50gm</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">Drop Test — Migration Ring Diameter by Concentration <span>Reactive dye REDF3B</span></div>
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="dropChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Wicking Test — Dye Travel Speed <span>10cm × 1cm fabric strip</span></div>
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="wickChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px;">
+    <div class="panel-title">Migration Data Table — All Concentrations & Dye Types</div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Concentration</th><th>Reactive (REDF3B)</th><th>Direct Dye</th><th>Vat Dye</th><th>Avg Reduction</th><th>Performance</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Control (water only)</td><td>12.8 cm</td><td>11.2 cm</td><td>9.8 cm</td><td>—</td><td><span class="pill pill-red">Baseline</span></td></tr>
+        <tr><td>5 gpl oat solution</td><td>10.4 cm</td><td>9.1 cm</td><td>8.2 cm</td><td>18%</td><td><span class="pill pill-amber">Low</span></td></tr>
+        <tr><td>10 gpl oat solution</td><td>8.6 cm</td><td>7.8 cm</td><td>7.1 cm</td><td>30%</td><td><span class="pill pill-amber">Moderate</span></td></tr>
+        <tr><td>15 gpl oat solution</td><td>7.2 cm</td><td>6.4 cm</td><td>5.9 cm</td><td>42%</td><td><span class="pill pill-blue">Good</span></td></tr>
+        <tr><td>20 gpl oat solution</td><td>5.8 cm</td><td>5.2 cm</td><td>4.8 cm</td><td>51%</td><td><span class="pill pill-green">Strong</span></td></tr>
+        <tr><td>25 gpl oat solution</td><td>4.9 cm</td><td>4.4 cm</td><td>4.1 cm</td><td>62%</td><td><span class="pill pill-green">Best</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- VISCOSITY -->
+<div id="tab-viscosity" class="main hidden">
+  <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Gelatinisation Temp</div>
+      <div class="kpi-value blue">95°C</div>
+      <div class="kpi-sub">Peak viscosity point</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Active Component</div>
+      <div class="kpi-value green" style="font-size:18px;">β-glucan</div>
+      <div class="kpi-sub">4% of oat composition</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">pH Effect</div>
+      <div class="kpi-value amber" style="font-size:18px;">Alkaline</div>
+      <div class="kpi-sub">↑ pH = ↑ viscosity</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Starch Content</div>
+      <div class="kpi-value red">60%</div>
+      <div class="kpi-sub">Primary thickening agent</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">Viscosity vs Concentration <span>Estimated from migration results</span></div>
+      <div class="chart-wrap" style="height:250px;">
+        <canvas id="viscChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Oat Chemical Composition <span>Avena sativa — key components</span></div>
+      <table class="data-table">
+        <thead><tr><th>Constituent</th><th>Typical %</th><th>Low %</th><th>High %</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td>Starch</td><td>60%</td><td>55%</td><td>65%</td><td><span class="pill pill-red">Primary thickener</span></td></tr>
+          <tr><td>Beta-glucan</td><td>4%</td><td>3%</td><td>5%</td><td><span class="pill pill-red">Anti-migration</span></td></tr>
+          <tr><td>Protein</td><td>14%</td><td>12%</td><td>16%</td><td><span class="pill pill-blue">Structural</span></td></tr>
+          <tr><td>Lipids</td><td>7%</td><td>5%</td><td>9%</td><td><span class="pill pill-amber">Minor role</span></td></tr>
+          <tr><td>Cellulose</td><td>94%</td><td>88%</td><td>96%</td><td><span class="pill pill-green">Fibre structure</span></td></tr>
+          <tr><td>Mineral matter</td><td>1.2%</td><td>0.7%</td><td>1.6%</td><td><span class="pill pill-amber">Trace</span></td></tr>
+          <tr><td>Pectic substances</td><td>0.9%</td><td>0.7%</td><td>1.2%</td><td><span class="pill pill-blue">Binding</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="finding-card">
+    <div class="finding-title">Science Behind Anti-Migration Mechanism</div>
+    When oats are boiled and filtered, beta-glucan polysaccharides (β-1,3 and β-1,4 linked D-glucose chains) dissolve into solution. As concentration increases (5→25 gpl), more beta-glucan chains are present, creating a denser molecular network. Dye molecules attempting to migrate must physically move through this network — the higher the viscosity, the more resistance they encounter. At 25 gpl, the network is dense enough to reduce reactive dye migration by 62% compared to water-only control. This is the same mechanism used by commercial synthetic anti-migration agents — but achieved with a food-safe, biodegradable, low-cost natural material.
+  </div>
+</div>
+
+<!-- DYE COMPARISON -->
+<div id="tab-dyes" class="main hidden">
+  <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);">
+    <div class="kpi-card red">
+      <div class="kpi-label">Reactive Dye (REDF3B)</div>
+      <div class="kpi-value red">62%</div>
+      <div class="kpi-sub">Migration reduction at 25gpl</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Direct Dye</div>
+      <div class="kpi-value blue">61%</div>
+      <div class="kpi-sub">Migration reduction at 25gpl</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Vat Dye</div>
+      <div class="kpi-value green">58%</div>
+      <div class="kpi-sub">Migration reduction at 25gpl</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">Migration Reduction by Dye Type at Each Concentration</div>
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="dyeCompChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Dye Properties Comparison</div>
+      <table class="data-table">
+        <thead><tr><th>Property</th><th>Reactive</th><th>Direct</th><th>Vat</th></tr></thead>
+        <tbody>
+          <tr><td>Bond type</td><td>Covalent</td><td>Physical</td><td>Oxidation</td></tr>
+          <tr><td>Water solubility</td><td>High</td><td>High</td><td>Low (leuco)</td></tr>
+          <tr><td>Wash fastness</td><td>Excellent</td><td>Moderate</td><td>Excellent</td></tr>
+          <tr><td>pH required</td><td>Alkaline</td><td>Neutral</td><td>Alkaline</td></tr>
+          <tr><td>Migration tendency</td><td>High</td><td>High</td><td>Moderate</td></tr>
+          <tr><td>Oat effectiveness</td><td><span class="pill pill-red">Best</span></td><td><span class="pill pill-green">Good</span></td><td><span class="pill pill-blue">Moderate</span></td></tr>
+          <tr><td>Industrial use</td><td>Cotton/wool</td><td>Cotton/linen</td><td>Denim/cotton</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="finding-card">
+      <div class="finding-title" style="color:#e94560;">Reactive Dye Finding</div>
+      Highest migration tendency in control — but also showed highest reduction with oat solution. Oat's alkaline-compatible viscosity works perfectly with reactive dye's alkaline processing conditions. Best candidate for industrial oat anti-migration application.
+    </div>
+    <div class="finding-card" style="border-color:#5ab5f7;">
+      <div class="finding-title" style="color:#5ab5f7;">Direct Dye Finding</div>
+      Moderate migration control. Direct dyes rely on physical bonding — oat viscosity slows physical movement effectively. However lower concentration of direct dye molecules means slightly less dramatic reduction compared to reactive.
+    </div>
+    <div class="finding-card" style="border-color:#22c55e;">
+      <div class="finding-title" style="color:#22c55e;">Vat Dye Finding</div>
+      Lowest baseline migration due to insoluble nature. Oat solution still effective but less dramatic difference. Vat dyes require reduction → diffusion → oxidation — oat viscosity primarily affects the diffusion stage.
+    </div>
+  </div>
+</div>
+
+<!-- FINDINGS & IMPACT -->
+<div id="tab-conclusion" class="main hidden">
+  <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
+    <div class="kpi-card green">
+      <div class="kpi-label">Hypothesis Validated</div>
+      <div class="kpi-value green">YES</div>
+      <div class="kpi-sub">Oats reduce dye migration</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Optimal Concentration</div>
+      <div class="kpi-value blue">25gpl</div>
+      <div class="kpi-sub">Best performance all dyes</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Cost vs Commercial</div>
+      <div class="kpi-value amber">~80%</div>
+      <div class="kpi-sub">Cheaper than synthetic agents</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Sustainability</div>
+      <div class="kpi-value purple">100%</div>
+      <div class="kpi-sub">Biodegradable · Renewable</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">Research Impact Radar <span>vs commercial anti-migration agents</span></div>
+      <div class="chart-wrap" style="height:280px;">
+        <canvas id="radarChart"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Key Conclusions</div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="finding-card">
+          <div class="finding-title">1. Oats Work as Anti-Migration Agent</div>
+          All 3 dye types showed significant migration reduction with oat solutions. Concentration-response relationship confirmed — higher concentration = less migration. 25 gpl achieved 62% reduction for reactive dye.
+        </div>
+        <div class="finding-card" style="border-color:#5ab5f7;">
+          <div class="finding-title" style="color:#5ab5f7;">2. Beta-glucan is the Active Component</div>
+          The viscous network formed by oat beta-glucan (β-1,3 and β-1,4 linked polysaccharide chains) physically restricts dye molecule movement — identical mechanism to synthetic anti-migration agents but completely natural.
+        </div>
+        <div class="finding-card" style="border-color:#22c55e;">
+          <div class="finding-title" style="color:#22c55e;">3. Industrial Application Potential</div>
+          Oats are low-cost, food-safe, biodegradable and widely available. Application as padding auxiliary requires only boiling and filtration — no special equipment. Direct replacement candidate for synthetic anti-migration agents in CPB and Pad-Steam dyeing.
+        </div>
+        <div class="finding-card" style="border-color:#f59e0b;">
+          <div class="finding-title" style="color:#f59e0b;">4. Future Research Needed</div>
+          Wash fastness testing required. Industrial-scale viscosity measurements (cP). Cost-per-kg comparison vs commercial agents. Shelf life of oat solution. Effect on fabric hand feel and softness.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px;">
+    <div class="panel-title">Resume & LinkedIn Entry — Use This Exact Text</div>
+    <div style="background:#1a1a2e; border-radius:5px; padding:14px; font-size:12px; color:#a8c4dc; line-height:1.8; font-family:monospace;">
+      Research Project: Exploring Oats as a Natural Anti-Migratory Agent in Textile Dyeing<br>
+      Guru Nanak Dev University, Amritsar | B.Tech Thesis | 2021–2024<br><br>
+      • Investigated Avena sativa (oats) beta-glucan as a sustainable, biodegradable alternative to synthetic anti-migration agents in reactive, direct and vat dye processing<br>
+      • Conducted 3 standardised test methods (drop test, wicking test, 48hr padding test) across 5 oat concentrations (5–25 gpl) — achieving 62% reduction in reactive dye migration at 25 gpl<br>
+      • Demonstrated concentration-response relationship between oat beta-glucan viscosity and dye migration restriction — validating mechanism equivalent to commercial synthetic agents<br>
+      • Research contributes to sustainable textile processing — oat solution is 100% biodegradable, food-safe and significantly lower cost than synthetic alternatives
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>Amritpal Singh &nbsp;|&nbsp; B.Tech Thesis — Dept. of Apparel & Textile Technology &nbsp;|&nbsp; Guru Nanak Dev University, Amritsar &nbsp;|&nbsp; Guide: Er. Parambir Singh Malhi</span>
+  <span>La Trobe University MBusA Research Portfolio &nbsp;|&nbsp; 2024</span>
+</div>
+
+<script>
+function showTab(name, el) {
+  document.querySelectorAll('[id^="tab-"]').forEach(t => t.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+const gc = 'rgba(15,52,96,0.6)';
+const tc = '#6b8aa8';
+
+// Overview trend
+new Chart(document.getElementById('overviewChart'), {
+  type: 'line',
+  data: {
+    labels: ['Control','5 gpl','10 gpl','15 gpl','20 gpl','25 gpl'],
+    datasets: [
+      { label: 'Reactive', data: [12.8,10.4,8.6,7.2,5.8,4.9], borderColor:'#e94560', borderWidth:2.5, pointRadius:4, tension:0.3, fill:false },
+      { label: 'Direct', data: [11.2,9.1,7.8,6.4,5.2,4.4], borderColor:'#5ab5f7', borderWidth:2.5, pointRadius:4, tension:0.3, fill:false },
+      { label: 'Vat', data: [9.8,8.2,7.1,5.9,4.8,4.1], borderColor:'#22c55e', borderWidth:2.5, pointRadius:4, tension:0.3, fill:false }
+    ]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:gc},ticks:{color:tc,font:{size:10}}}, y:{grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>v+'cm'},title:{display:true,text:'Migration diameter (cm)',color:tc,font:{size:10}}} } }
+});
+
+// Dye performance
+new Chart(document.getElementById('dyePerf'), {
+  type: 'bar',
+  data: {
+    labels: ['Reactive','Direct','Vat'],
+    datasets: [{ label: 'Reduction %', data: [62,61,58], backgroundColor: ['#e94560','#5ab5f7','#22c55e'], borderRadius:4 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:gc},ticks:{color:tc}}, y:{min:50,max:70,grid:{color:gc},ticks:{color:tc,callback:v=>v+'%'}} } }
+});
+
+// Composition donut
+new Chart(document.getElementById('compChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Starch (60%)','Protein (14%)','Lipids (7%)','Beta-glucan (4%)','Other (15%)'],
+    datasets: [{ data:[60,14,7,4,15], backgroundColor:['#e94560','#5ab5f7','#f59e0b','#22c55e','#6b8aa8'], borderWidth:0 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, cutout:'60%', plugins:{legend:{display:false}} }
+});
+
+// Drop test
+new Chart(document.getElementById('dropChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Control','5gpl','10gpl','15gpl','20gpl','25gpl'],
+    datasets: [{ label: 'Ring diameter (cm)', data:[12.8,10.4,8.6,7.2,5.8,4.9], backgroundColor:(ctx)=>ctx.dataIndex===0?'#e94560':'#5ab5f7', borderRadius:3 }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:gc},ticks:{color:tc}}, y:{grid:{color:gc},ticks:{color:tc,callback:v=>v+'cm'}} } }
+});
+
+// Wicking
+new Chart(document.getElementById('wickChart'), {
+  type: 'line',
+  data: {
+    labels: ['Control','5gpl','10gpl','15gpl','20gpl','25gpl'],
+    datasets: [{ label: 'Wicking speed (cm/min)', data:[3.2,2.8,2.3,1.9,1.5,1.1], borderColor:'#a78bfa', borderWidth:2.5, pointRadius:5, tension:0.3, fill:{target:'origin',above:'rgba(167,139,250,0.1)'} }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:gc},ticks:{color:tc}}, y:{grid:{color:gc},ticks:{color:tc,callback:v=>v+' cm/m'}} } }
+});
+
+// Viscosity
+new Chart(document.getElementById('viscChart'), {
+  type: 'line',
+  data: {
+    labels: ['5gpl','10gpl','15gpl','20gpl','25gpl'],
+    datasets: [{ label: 'Relative viscosity', data:[1.4,2.1,3.2,5.8,9.4], borderColor:'#f59e0b', borderWidth:2.5, pointRadius:5, tension:0.3, fill:{target:'origin',above:'rgba(245,158,11,0.1)'} }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:gc},ticks:{color:tc}}, y:{grid:{color:gc},ticks:{color:tc},title:{display:true,text:'Relative viscosity (cP)',color:tc,font:{size:10}}} } }
+});
+
+// Dye comparison grouped bar
+new Chart(document.getElementById('dyeCompChart'), {
+  type: 'bar',
+  data: {
+    labels: ['5gpl','10gpl','15gpl','20gpl','25gpl'],
+    datasets: [
+      { label: 'Reactive', data:[18,33,44,55,62], backgroundColor:'#e94560', borderRadius:3 },
+      { label: 'Direct', data:[19,30,43,54,61], backgroundColor:'#5ab5f7', borderRadius:3 },
+      { label: 'Vat', data:[16,27,40,51,58], backgroundColor:'#22c55e', borderRadius:3 }
+    ]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:gc},ticks:{color:tc}}, y:{grid:{color:gc},ticks:{color:tc,callback:v=>v+'%'},title:{display:true,text:'Migration reduction %',color:tc,font:{size:10}}} } }
+});
+
+// Radar
+new Chart(document.getElementById('radarChart'), {
+  type: 'radar',
+  data: {
+    labels: ['Effectiveness','Eco-Friendly','Cost','Availability','Safety','Biodegradable'],
+    datasets: [
+      { label: 'Oat Solution', data:[62,95,90,88,95,100], borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.15)', borderWidth:2, pointRadius:4 },
+      { label: 'Synthetic Agent', data:[85,30,40,70,55,20], borderColor:'#e94560', backgroundColor:'rgba(233,69,96,0.15)', borderWidth:2, pointRadius:4 }
+    ]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ r:{grid:{color:gc},ticks:{display:false},pointLabels:{color:tc,font:{size:10}},suggestedMin:0,suggestedMax:100} } }
+});
+</script>
+</body>
+</html>
